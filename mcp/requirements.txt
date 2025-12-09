@@ -1,0 +1,16 @@
+# Core web server and protocol
+fastapi
+uvicorn[standard]
+pydantic
+model-context-protocol
+
+# HTTP requests for GitHub API
+requests
+
+# Libraries for parsing resume files
+python-docx # For .docx files
+pypdf       # For .pdf files
+striprtf    # For .rtf files
+
+# --- Optional OCR dependency if direct PDF parsing fails ---
+# pytesseract
