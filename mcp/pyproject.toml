@@ -1,0 +1,40 @@
+[project]
+name = "mcp-hr-analyst"
+version = "0.1.0"
+description = "MCP-сервер для HR-агента: анализ резюме и GitHub-репозиториев"
+authors = [
+    {name = "danil_ka88", email = "danil_ka88@example.com"}
+]
+readme = "README.md"
+requires-python = ">=3.12,<4.0"
+dependencies = [
+    # Core MCP framework
+    "fastmcp>=2.10.0,<3.0.0",
+
+    # For loading .env files
+    "python-dotenv",
+
+    # Tool: analyze_github_repository
+    "httpx",
+    "requests",
+
+    # Tool: parse_resume
+    "python-docx",
+    "pypdf",
+    "striprtf",
+]
+
+[project.optional-dependencies]
+dev = [
+    "ruff>=0.8.0",
+    "mypy>=1.13.0",
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.23.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src"]
