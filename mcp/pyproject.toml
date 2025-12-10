@@ -17,6 +17,7 @@ dependencies = [
     # Tool: analyze_github_repository
     "httpx",
     "requests",
+    "tomli", # Для парсинга pyproject.toml
 
     # Tool: parse_resume
     "python-docx",

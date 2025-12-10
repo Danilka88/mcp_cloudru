@@ -38,13 +38,44 @@ def format_full_analysis(data: Dict) -> str:
 
 @mcp.tool()
 async def analyze_github_repository(
-    repo_url: str = Field(description="URL ссылка на GitHub репозиторий, например: 'https://github.com/owner/repo'."),
-    github_token: Optional[str] = Field(default=None, description="Опциональный токен GitHub для повышения лимитов API."),
+    repo_url: str = Field(
+        description="Полный URL-адрес публичного GitHub-репозитория для анализа."
+    ),
+    github_token: Optional[str] = Field(
+        default=None, 
+        description="Опциональный токен GitHub для аутентифицированных запросов и повышения лимитов API."
+    ),
     ctx: Context = None
 ) -> ToolResult:
-    """
-    Анализирует GitHub-репозиторий: определяет стек, зависимости, сложность и формирует структурированный отчет.
-    Предназначен для нетехнических специалистов (HR, менеджеров).
+    """Анализирует публичный GitHub-репозиторий для создания его технического профиля.
+
+    Инструмент извлекает основную информацию (описание, языки), находит файлы
+    зависимостей (такие как pyproject.toml, requirements.txt, package.json) и
+    парсит их для составления списка используемых библиотек и фреймворков.
+    Результат предназначен для быстрой оценки технологического стека проекта,
+    например, для HR-специалистов.
+
+    Args:
+        repo_url (str): Полный и валидный URL репозитория на github.com.
+            Пример: 'https://github.com/Danilka88/vtb_app_api'
+        github_token (Optional[str]): Персональный токен доступа GitHub.
+            Критически важен для анализа зависимостей, так как поисковый API
+            GitHub требует аутентификации. Если не предоставлен, анализ
+            зависимостей будет пропущен.
+        ctx (Context): Контекст вызова для логирования (передается автоматически).
+
+    Returns:
+        ToolResult: Объект с результатами анализа, содержащий:
+            - `content`: Отформатированный в Markdown текстовый отчет.
+            - `structured_content`: JSON-объект с детальной информацией,
+              включая `repository_info` и `tech_stack_analysis`.
+
+    Raises:
+        HTTPError: В случае сетевых проблем или если репозиторий не найден (404).
+
+    Note:
+        Для надежного анализа зависимостей настоятельно рекомендуется
+        предоставлять `github_token`.
     """
     if ctx:
         await ctx.info(f"Начинаем полный анализ репозитория: {repo_url}")
