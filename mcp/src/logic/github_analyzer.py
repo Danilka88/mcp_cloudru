@@ -4,7 +4,9 @@
 import requests
 import re
 import json
-import os # <-- Добавлен импорт os
+import os
+import tomli # Import tomli
+from urllib.parse import urlparse # Import urlparse
 from typing import Dict, Any, Tuple, List, Optional
 
 # Список файлов зависимостей, которые мы будем искать
@@ -20,9 +22,14 @@ DEPENDENCY_FILES = [
 def parse_github_url(repo_url: str) -> Tuple[str, str]:
     """
     Извлекает 'owner' и 'repo' из URL-адреса GitHub-репозитория.
+    Добавлена проверка домена на 'github.com'.
     """
     try:
-        path = requests.utils.urlparse(repo_url).path
+        parsed_url = urlparse(repo_url)
+        if parsed_url.netloc not in ("github.com", "www.github.com"):
+            raise ValueError("URL-адрес не ведет на GitHub.")
+        
+        path = parsed_url.path
         parts = path.strip('/').split('/')
         if len(parts) < 2:
             raise ValueError
@@ -31,8 +38,8 @@ def parse_github_url(repo_url: str) -> Tuple[str, str]:
         if not owner or not repo:
             raise ValueError
         return owner, repo
-    except (IndexError, ValueError):
-        raise ValueError("Неверный формат URL-адреса GitHub. Ожидается формат 'https://github.com/owner/repo'.")
+    except (IndexError, ValueError) as e:
+        raise ValueError(f"Неверный формат URL-адреса GitHub. Ожидается формат 'https://github.com/owner/repo'. Причина: {e}")
 
 def _get_auth_headers(token: Optional[str]) -> Dict[str, str]:
     """Формирует заголовки для аутентификации в GitHub API."""
@@ -56,23 +63,27 @@ def _parse_requirements_txt(content: str) -> List[str]:
     return libs
 
 def _parse_pyproject_toml(content: str) -> List[str]:
-    """Примитивно парсит 'pyproject.toml' для извлечения зависимостей."""
-    # TODO: Использовать полноценный TOML парсер, например tomli
+    """Парсит 'pyproject.toml' для извлечения зависимостей с использованием tomli."""
     libs = []
-    in_dependencies_section = False
-    for line in content.splitlines():
-        line = line.strip()
-        if line.startswith('[project.dependencies]') or line.startswith('[tool.poetry.dependencies]'):
-            in_dependencies_section = True
-            continue
-        if line.startswith('[') and in_dependencies_section:
-            in_dependencies_section = False
-            continue
-        
-        if in_dependencies_section and '=' in line:
-            lib = line.split('=')[0].strip().replace('"', '').replace("'", "")
-            if lib and not lib.startswith('#'):
-                libs.append(lib)
+    try:
+        data = tomli.loads(content)
+        # Проверяем стандартные зависимости проекта
+        if "project" in data and "dependencies" in data["project"]:
+            # Зависимости в pyproject.toml могут быть строками с версиями, поэтому извлекаем только имя
+            for dep in data["project"]["dependencies"]:
+                match = re.match(r'^[a-zA-Z0-9\-_]+', dep)
+                if match:
+                    libs.append(match.group(0))
+        # Проверяем зависимости Poetry
+        if "tool" in data and "poetry" in data["tool"] and "dependencies" in data["tool"]["poetry"]:
+            # Игнорируем poetry и python как зависимости
+            for dep, _ in data["tool"]["poetry"]["dependencies"].items():
+                if dep not in ["python", "poetry"]:
+                    libs.append(dep)
+    except tomli.TOMLDecodeError:
+        # Не удалось распарсить TOML, пропускаем
+        pass
+    
     return libs
 
 def _parse_package_json(content: str) -> List[str]:

@@ -10,20 +10,24 @@ requires-python = ">=3.12,<4.0"
 dependencies = [
     # Core MCP framework
     "fastmcp>=2.10.0,<3.0.0",
-
     # For loading .env files
     "python-dotenv",
-
     # Tool: analyze_github_repository
     "httpx",
     "requests",
     "tomli", # Для парсинга pyproject.toml
-
     # Tool: parse_resume
     "python-docx",
     "PyMuPDF", # Более надежный парсер для PDF
     "striprtf",
+    "pytest>=9.0.2",
+    "pytest-asyncio>=1.3.0",
 ]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+addopts = "-p pytest_asyncio"
+
 
 [project.optional-dependencies]
 dev = [

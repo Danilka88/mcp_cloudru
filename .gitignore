@@ -1,4 +1,7 @@
 base/
 .DS_Store
 mcp/.env
+__pycache__/
+*.pyc
+mcp/uv.lock
 GEMINI.md
