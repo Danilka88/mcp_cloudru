@@ -5,3 +5,4 @@ __pycache__/
 *.pyc
 mcp/uv.lock
 GEMINI.md
+HR_AGENT_ARCHITECTURE_RESEARCH.md
