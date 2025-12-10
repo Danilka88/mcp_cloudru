@@ -4,8 +4,8 @@ from typing import Dict, Optional
 from pydantic import Field
 from fastmcp import Context
 
-from ..mcp_instance import mcp
-from .utils import ToolResult
+from src.mcp_instance import mcp
+from src.tools.utils import ToolResult
 
 @mcp.tool()
 async def parse_resume(

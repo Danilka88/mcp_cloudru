@@ -4,6 +4,7 @@
 import requests
 import re
 import json
+import os # <-- Добавлен импорт os
 from typing import Dict, Any, Tuple, List, Optional
 
 # Список файлов зависимостей, которые мы будем искать
@@ -88,45 +89,68 @@ def _parse_package_json(content: str) -> List[str]:
         pass
     return libs
 
-def get_repository_dependencies(owner: str, repo: str, token: Optional[str]) -> Dict[str, Any]:
+def get_repository_dependencies(owner: str, repo: str, token: Optional[str], default_branch: str) -> Dict[str, Any]:
     """
-    Находит и парсит файлы зависимостей в репозитории.
+    Находит и парсит файлы зависимостей в репозитории, используя Git Trees API.
     """
     headers = _get_auth_headers(token)
     found_libs = set()
     found_files = []
 
-    for filename in DEPENDENCY_FILES:
-        search_url = f"https://api.github.com/search/code?q=filename:{filename}+repo:{owner}/{repo}"
-        response = requests.get(search_url, headers=headers)
-        response.raise_for_status()
-        search_results = response.json()
+    try:
+        # 1. Получаем SHA последнего коммита основной ветки
+        branch_url = f"https://api.github.com/repos/{owner}/{repo}/branches/{default_branch}"
+        branch_info = requests.get(branch_url, headers=headers).json()
+        tree_sha = branch_info['commit']['sha']
 
-        if search_results.get("items"):
-            for item in search_results["items"]:
-                found_files.append(item['path'])
-                
-                # Получаем контент файла
-                content_url = item['url']
-                content_response = requests.get(content_url, headers={"Accept": "application/vnd.github.v3.raw"})
-                content_response.raise_for_status()
-                content = content_response.text
+        # 2. Получаем полное дерево файлов репозитория
+        tree_url = f"https://api.github.com/repos/{owner}/{repo}/git/trees/{tree_sha}?recursive=true"
+        tree_response = requests.get(tree_url, headers=headers)
+        tree_response.raise_for_status()
+        tree_data = tree_response.json()
 
-                # Парсим в зависимости от типа файла
-                new_libs = []
-                if filename == "requirements.txt":
-                    new_libs = _parse_requirements_txt(content)
-                elif filename == "pyproject.toml":
-                    new_libs = _parse_pyproject_toml(content)
-                elif filename == "package.json":
-                    new_libs = _parse_package_json(content)
-                
-                found_libs.update(new_libs)
+        if not tree_data.get("truncated"):
+            # 3. Ищем файлы зависимостей в дереве
+            for item in tree_data['tree']:
+                filename = os.path.basename(item['path'])
+                if filename in DEPENDENCY_FILES:
+                    found_files.append(item['path'])
+                    
+                    # 4. Получаем контент файла по его URL
+                    content_response = requests.get(item['url'], headers=headers)
+                    content_response.raise_for_status()
+                    blob_data = content_response.json()
+                    
+                    if blob_data.get("encoding") == "base64":
+                        import base64
+                        content = base64.b64decode(blob_data['content']).decode('utf-8')
+                    else:
+                        content = blob_data.get('content', '')
+
+                    # 5. Парсим контент
+                    new_libs = []
+                    if filename == "requirements.txt":
+                        new_libs = _parse_requirements_txt(content)
+                    elif filename == "pyproject.toml":
+                        new_libs = _parse_pyproject_toml(content)
+                    elif filename == "package.json":
+                        new_libs = _parse_package_json(content)
+                    
+                    found_libs.update(new_libs)
+
+    except (requests.exceptions.RequestException, KeyError, ValueError) as e:
+        # Если что-то пошло не так, возвращаем пустой результат с примечанием
+        return {
+            "detected_dependencies": [],
+            "dependency_files_found": [],
+            "analysis_note": f"Ошибка при анализе дерева файлов: {e}"
+        }
 
     return {
         "detected_dependencies": sorted(list(found_libs)),
         "dependency_files_found": found_files
     }
+
 
 
 def analyze_repository_full(owner: str, repo: str, token: Optional[str]) -> Dict[str, Any]:
@@ -140,6 +164,7 @@ def analyze_repository_full(owner: str, repo: str, token: Optional[str]) -> Dict
     repo_response = requests.get(repo_api_url, headers=headers)
     repo_response.raise_for_status()
     repo_data = repo_response.json()
+    default_branch = repo_data.get("default_branch", "main")
 
     # 2. Информация о языках
     languages_api_url = f"{repo_api_url}/languages"
@@ -153,7 +178,7 @@ def analyze_repository_full(owner: str, repo: str, token: Optional[str]) -> Dict
     } if total_bytes > 0 else {}
 
     # 3. Информация о зависимостях
-    dependencies_info = get_repository_dependencies(owner, repo, token)
+    dependencies_info = get_repository_dependencies(owner, repo, token, default_branch)
 
     return {
         "repository_info": {

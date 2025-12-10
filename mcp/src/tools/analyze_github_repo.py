@@ -1,17 +1,18 @@
-"""Инструмент для анализа GitHub-репозитория."""
+"Инструмент для анализа GitHub-репозитория."
 from typing import Dict, Optional
 import requests
+import os
 
 from pydantic import Field
 from fastmcp import Context
 
-from ..mcp_instance import mcp
-from .utils import ToolResult, TextContent
-from ..logic.github_analyzer import parse_github_url, get_basic_repo_info
+from src.mcp_instance import mcp
+from src.tools.utils import ToolResult, TextContent
+from src.logic.github_analyzer import parse_github_url, analyze_repository_full
 
 
-def format_basic_info(data: Dict) -> str:
-    """Форматирует базовую информацию о репозитории в читаемый текст."""
+def format_full_analysis(data: Dict) -> str:
+    """Форматирует полный результат анализа репозитория в читаемый текст."""
     repo_info = data.get("repository_info", {})
     tech_stack = data.get("tech_stack_analysis", {})
     
@@ -25,6 +26,13 @@ def format_basic_info(data: Dict) -> str:
         text += "**Распределение языков:**\n"
         for lang, percentage in languages.items():
             text += f"- {lang}: {percentage}%\n"
+        text += "\n"
+
+    dependencies = tech_stack.get('detected_dependencies', [])
+    if dependencies:
+        text += "**Обнаруженные библиотеки и фреймворки:**\n"
+        text += ", ".join(dependencies)
+        text += "\n"
             
     return text
 
@@ -39,33 +47,38 @@ async def analyze_github_repository(
     Предназначен для нетехнических специалистов (HR, менеджеров).
     """
     if ctx:
-        await ctx.info(f"Начинаем анализ репозитория: {repo_url}")
+        await ctx.info(f"Начинаем полный анализ репозитория: {repo_url}")
+
+    # Используем токен из аргументов, если нет - из переменных окружения
+    token = github_token or os.getenv("GITHUB_TOKEN")
 
     try:
         owner, repo = parse_github_url(repo_url)
+        
+        if ctx:
+            await ctx.report_progress(progress=10, total=100)
 
-        # TODO: Передать github_token в get_basic_repo_info
-        basic_info = get_basic_repo_info(owner, repo)
+        full_analysis_data = analyze_repository_full(owner, repo, token)
         
-        # На данный момент возвращаем только базовую информацию
-        # Более глубокий анализ будет добавлен на следующих шагах
-        
+        if ctx:
+            await ctx.report_progress(progress=90, total=100)
+
         # Дополняем структуру для соответствия полному дизайну
-        basic_info["hr_summary"] = {
-            "project_profile": "Базовый анализ выполнен. Требуется глубокий анализ для полного профиля.",
-            "complexity_assessment": "Не определена",
-            "key_skills_for_vacancy": [],
+        full_analysis_data["hr_summary"] = {
+            "project_profile": "Полный анализ выполнен. Извлечены зависимости.",
+            "complexity_assessment": "Требуется интерпретация LLM", # Будет добавлено позже
+            "key_skills_for_vacancy": full_analysis_data.get("tech_stack_analysis", {}).get("detected_dependencies", []),
             "suggested_screening_questions": []
         }
         
-        formatted_text = format_basic_info(basic_info)
+        formatted_text = format_full_analysis(full_analysis_data)
 
         if ctx:
-            await ctx.info("Базовый анализ завершен успешно.")
+            await ctx.info("Полный анализ завершен успешно.")
 
         return ToolResult(
             content=[TextContent(type="text", text=formatted_text)],
-            structured_content=basic_info
+            structured_content=full_analysis_data
         )
 
     except (ValueError, requests.exceptions.RequestException) as e:
