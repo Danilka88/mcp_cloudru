@@ -21,7 +21,7 @@ dependencies = [
 
     # Tool: parse_resume
     "python-docx",
-    "pypdf",
+    "PyMuPDF", # Более надежный парсер для PDF
     "striprtf",
 ]
 
