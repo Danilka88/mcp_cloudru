@@ -6,9 +6,9 @@ from typing import Dict, Optional, Any, List
 from pydantic import Field
 from fastmcp import Context
 
-from src.mcp_instance import mcp
-from src.tools.utils import ToolResult, TextContent
-from src.logic.interview_question_generator import generate_interview_questions_logic
+from ..mcp_instance import mcp
+from .utils import ToolResult, TextContent
+from ..logic.interview_question_generator import generate_interview_questions_logic
 
 
 @mcp.tool()

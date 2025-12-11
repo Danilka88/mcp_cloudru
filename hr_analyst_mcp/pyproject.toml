@@ -1,5 +1,5 @@
 [project]
-name = "mcp-hr-analyst"
+name = "hr-analyst-mcp"
 version = "0.1.0"
 description = "MCP-сервер для HR-агента: анализ резюме и GitHub-репозиториев"
 authors = [
@@ -20,12 +20,10 @@ dependencies = [
     "python-docx",
     "PyMuPDF", # Более надежный парсер для PDF
     "striprtf",
-    "pytest>=9.0.2",
-    "pytest-asyncio>=1.3.0",
 ]
 
 [tool.pytest.ini_options]
-pythonpath = ["src"]
+
 addopts = "-p pytest_asyncio"
 
 
@@ -35,6 +33,9 @@ dev = [
     "mypy>=1.13.0",
     "pytest>=8.0.0",
     "pytest-asyncio>=0.23.0",
+    "pytest-httpx>=0.23.0",
+    "pytest>=9.0.2",
+    "pytest-asyncio>=1.3.0",
 ]
 
 [build-system]

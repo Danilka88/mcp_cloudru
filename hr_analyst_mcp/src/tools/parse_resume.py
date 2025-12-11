@@ -4,9 +4,9 @@ from typing import Dict, Optional, Any
 from pydantic import Field
 from fastmcp import Context
 
-from src.mcp_instance import mcp
-from src.tools.utils import ToolResult, TextContent
-from src.logic.resume_parser import parse_resume_full, ResumeParsingError
+from ..mcp_instance import mcp
+from .utils import ToolResult, TextContent
+from ..logic.resume_parser import parse_resume_full, ResumeParsingError
 
 
 @mcp.tool()

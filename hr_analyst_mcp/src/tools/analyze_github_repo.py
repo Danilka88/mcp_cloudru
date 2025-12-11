@@ -6,9 +6,9 @@ import os
 from pydantic import Field
 from fastmcp import Context
 
-from src.mcp_instance import mcp
-from src.tools.utils import ToolResult, TextContent
-from src.logic.github_analyzer import parse_github_url, analyze_repository_full
+from ..mcp_instance import mcp
+from .utils import ToolResult, TextContent
+from ..logic.github_analyzer import parse_github_url, analyze_repository_full
 
 
 def format_full_analysis(data: Dict) -> str:

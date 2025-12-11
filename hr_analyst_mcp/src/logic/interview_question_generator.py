@@ -2,14 +2,13 @@
 Модуль с бизнес-логикой для сбора контекста GitHub-репозитория для последующей генерации вопросов для интервью.
 """
 import json
-from typing import Dict, List, Any, Optional
+from typing import Dict, Any, Optional
 
 import requests # Добавлен импорт requests
 from fastmcp import Context
 
 # Импорт базовой логики анализа GitHub
-from src.logic.github_analyzer import analyze_repository_full, parse_github_url # Добавлен импорт parse_github_url
-from src.tools.utils import ToolResult, TextContent
+from .github_analyzer import analyze_repository_full, parse_github_url
 
 
 async def generate_interview_questions_logic(
@@ -25,10 +24,9 @@ async def generate_interview_questions_logic(
         await ctx.info(f"Начинаем сбор контекста репозитория '{repo_url}' для генерации вопросов.")
 
     # 1. Используем analyze_repository_full для получения высокоуровневой информации
-    # analyze_repository_full не является async, поэтому не используем await
     try:
-        owner, repo_name = parse_github_url(repo_url) # Нужен parse_github_url
-        analysis_data = analyze_repository_full(owner, repo_name, token=github_token)
+        owner, repo_name = parse_github_url(repo_url)
+        analysis_data = await analyze_repository_full(owner, repo_name, token=github_token)
     except ValueError as e:
         error_message = f"Ошибка парсинга URL или неверный формат: {e}"
         if ctx:
@@ -38,7 +36,7 @@ async def generate_interview_questions_logic(
             "message": error_message,
             "repository_context": None
         }
-    except requests.exceptions.RequestException as e: # Нужно импортировать requests
+    except requests.exceptions.RequestException as e:
         error_message = f"Ошибка доступа к GitHub API: {e}"
         if ctx:
             await ctx.error(error_message)
@@ -64,7 +62,7 @@ async def generate_interview_questions_logic(
     repository_context = {
         "description": repo_info.get("description", "Отсутствует описание."),
         "primary_language": repo_info.get("primary_language", "Не определен."),
-        "star_gazers_count": repo_info.get("stars"), # Исправлено на 'stars'
+        "star_gazers_count": repo_info.get("stars"),
         "forks_count": repo_info.get("forks_count"),
         "license": repo_info.get("license"),
         "detected_dependencies": tech_stack_analysis.get("detected_dependencies", []),
