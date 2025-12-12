@@ -1,12 +1,15 @@
 """
 Модуль с бизнес-логикой для анализа GitHub-репозиториев.
+Асинхронная версия с использованием httpx.
 """
-import requests
+import httpx
+import asyncio
 import re
 import json
 import os
-import tomli # Import tomli
-from urllib.parse import urlparse # Import urlparse
+import tomli
+import base64
+from urllib.parse import urlparse
 from typing import Dict, Any, Tuple, List, Optional
 
 # Список файлов зависимостей, которые мы будем искать
@@ -14,76 +17,56 @@ DEPENDENCY_FILES = [
     "requirements.txt",
     "pyproject.toml",
     "package.json",
-    # "Pipfile", # Можно добавить в будущем
-    # "go.mod",
-    # "Cargo.toml",
 ]
 
 def parse_github_url(repo_url: str) -> Tuple[str, str]:
     """
     Извлекает 'owner' и 'repo' из URL-адреса GitHub-репозитория.
-    Добавлена проверка домена на 'github.com'.
     """
     try:
         parsed_url = urlparse(repo_url)
         if parsed_url.netloc not in ("github.com", "www.github.com"):
             raise ValueError("URL-адрес не ведет на GitHub.")
         
-        path = parsed_url.path
-        parts = path.strip('/').split('/')
+        path = parsed_url.path.strip('/')
+        parts = path.split('/')
         if len(parts) < 2:
-            raise ValueError
-        owner = parts[-2]
-        repo = parts[-1]
+            raise ValueError("Неверный формат URL, не найдены 'owner' и 'repo'.")
+        owner, repo = parts[0], parts[1]
         if not owner or not repo:
-            raise ValueError
+            raise ValueError("Имя 'owner' или 'repo' не может быть пустым.")
         return owner, repo
     except (IndexError, ValueError) as e:
-        raise ValueError(f"Неверный формат URL-адреса GitHub. Ожидается формат 'https://github.com/owner/repo'. Причина: {e}")
+        raise ValueError(f"Неверный формат URL-адреса GitHub: {e}")
 
 def _get_auth_headers(token: Optional[str]) -> Dict[str, str]:
     """Формирует заголовки для аутентификации в GitHub API."""
-    headers = {
-        "Accept": "application/vnd.github.v3+json"
-    }
+    headers = {"Accept": "application/vnd.github.v3+json"}
     if token:
         headers["Authorization"] = f"token {token}"
     return headers
 
 def _parse_requirements_txt(content: str) -> List[str]:
     """Парсит 'requirements.txt' файл и извлекает названия пакетов."""
-    libs = []
-    for line in content.splitlines():
-        line = line.strip()
-        if line and not line.startswith('#'):
-            # Убираем версионирование и другие опции
-            match = re.match(r'^[a-zA-Z0-9\-_]+', line)
-            if match:
-                libs.append(match.group(0))
-    return libs
+    return [
+        match.group(0)
+        for line in content.splitlines()
+        if line.strip() and not line.startswith('#') and (match := re.match(r'^[a-zA-Z0-9\-_]+', line.strip()))
+    ]
 
 def _parse_pyproject_toml(content: str) -> List[str]:
     """Парсит 'pyproject.toml' для извлечения зависимостей с использованием tomli."""
     libs = []
     try:
         data = tomli.loads(content)
-        # Проверяем стандартные зависимости проекта
         if "project" in data and "dependencies" in data["project"]:
-            # Зависимости в pyproject.toml могут быть строками с версиями, поэтому извлекаем только имя
             for dep in data["project"]["dependencies"]:
-                match = re.match(r'^[a-zA-Z0-9\-_]+', dep)
-                if match:
+                if match := re.match(r'^[a-zA-Z0-9\-_]+', dep):
                     libs.append(match.group(0))
-        # Проверяем зависимости Poetry
         if "tool" in data and "poetry" in data["tool"] and "dependencies" in data["tool"]["poetry"]:
-            # Игнорируем poetry и python как зависимости
-            for dep, _ in data["tool"]["poetry"]["dependencies"].items():
-                if dep not in ["python", "poetry"]:
-                    libs.append(dep)
+            libs.extend(dep for dep in data["tool"]["poetry"]["dependencies"] if dep != "python")
     except tomli.TOMLDecodeError:
-        # Не удалось распарсить TOML, пропускаем
         pass
-    
     return libs
 
 def _parse_package_json(content: str) -> List[str]:
@@ -91,117 +74,109 @@ def _parse_package_json(content: str) -> List[str]:
     libs = []
     try:
         data = json.loads(content)
-        if 'dependencies' in data and isinstance(data['dependencies'], dict):
+        if isinstance(data.get('dependencies'), dict):
             libs.extend(data['dependencies'].keys())
-        if 'devDependencies' in data and isinstance(data['devDependencies'], dict):
+        if isinstance(data.get('devDependencies'), dict):
             libs.extend(data['devDependencies'].keys())
     except json.JSONDecodeError:
-        # Не удалось распарсить JSON, пропускаем
         pass
     return libs
 
-def get_repository_dependencies(owner: str, repo: str, token: Optional[str], default_branch: str) -> Dict[str, Any]:
-    """
-    Находит и парсит файлы зависимостей в репозитории, используя Git Trees API.
-    """
-    headers = _get_auth_headers(token)
+async def get_repository_dependencies(client: httpx.AsyncClient, owner: str, repo: str, default_branch: str) -> Dict[str, Any]:
+    """Асинхронно находит и парсит файлы зависимостей в репозитории."""
     found_libs = set()
     found_files = []
-
     try:
-        # 1. Получаем SHA последнего коммита основной ветки
         branch_url = f"https://api.github.com/repos/{owner}/{repo}/branches/{default_branch}"
-        branch_info = requests.get(branch_url, headers=headers).json()
-        tree_sha = branch_info['commit']['sha']
+        branch_response = await client.get(branch_url)
+        branch_response.raise_for_status()
+        tree_sha = branch_response.json()['commit']['sha']
 
-        # 2. Получаем полное дерево файлов репозитория
         tree_url = f"https://api.github.com/repos/{owner}/{repo}/git/trees/{tree_sha}?recursive=true"
-        tree_response = requests.get(tree_url, headers=headers)
+        tree_response = await client.get(tree_url)
         tree_response.raise_for_status()
         tree_data = tree_response.json()
 
-        if not tree_data.get("truncated"):
-            # 3. Ищем файлы зависимостей в дереве
-            for item in tree_data['tree']:
+        if tree_data.get("truncated"):
+            return {
+                "analysis_note": "Анализ зависимостей неполный, так как дерево файлов слишком большое."
+            }
+
+        dep_files = [item for item in tree_data.get('tree', []) if os.path.basename(item['path']) in DEPENDENCY_FILES]
+        
+        async def fetch_and_parse(item):
+            try:
+                content_res = await client.get(item['url'])
+                content_res.raise_for_status()
+                blob = content_res.json()
+                content = base64.b64decode(blob['content']).decode('utf-8')
                 filename = os.path.basename(item['path'])
-                if filename in DEPENDENCY_FILES:
-                    found_files.append(item['path'])
-                    
-                    # 4. Получаем контент файла по его URL
-                    content_response = requests.get(item['url'], headers=headers)
-                    content_response.raise_for_status()
-                    blob_data = content_response.json()
-                    
-                    if blob_data.get("encoding") == "base64":
-                        import base64
-                        content = base64.b64decode(blob_data['content']).decode('utf-8')
-                    else:
-                        content = blob_data.get('content', '')
+                
+                new_libs = []
+                if filename == "requirements.txt": new_libs = _parse_requirements_txt(content)
+                elif filename == "pyproject.toml": new_libs = _parse_pyproject_toml(content)
+                elif filename == "package.json": new_libs = _parse_package_json(content)
+                
+                return item['path'], new_libs
+            except (httpx.RequestError, httpx.HTTPStatusError, KeyError, base64.binascii.Error, UnicodeDecodeError):
+                return item['path'], []
 
-                    # 5. Парсим контент
-                    new_libs = []
-                    if filename == "requirements.txt":
-                        new_libs = _parse_requirements_txt(content)
-                    elif filename == "pyproject.toml":
-                        new_libs = _parse_pyproject_toml(content)
-                    elif filename == "package.json":
-                        new_libs = _parse_package_json(content)
-                    
-                    found_libs.update(new_libs)
+        results = await asyncio.gather(*(fetch_and_parse(item) for item in dep_files))
+        
+        for path, libs in results:
+            found_files.append(path)
+            found_libs.update(libs)
 
-    except (requests.exceptions.RequestException, KeyError, ValueError) as e:
-        # Если что-то пошло не так, возвращаем пустой результат с примечанием
-        return {
-            "detected_dependencies": [],
-            "dependency_files_found": [],
-            "analysis_note": f"Ошибка при анализе дерева файлов: {e}"
-        }
+    except (httpx.RequestError, httpx.HTTPStatusError, KeyError) as e:
+        return {"analysis_note": f"Ошибка при анализе зависимостей: {e}"}
 
     return {
         "detected_dependencies": sorted(list(found_libs)),
-        "dependency_files_found": found_files
+        "dependency_files_found": found_files,
     }
 
-
-
-def analyze_repository_full(owner: str, repo: str, token: Optional[str]) -> Dict[str, Any]:
-    """
-    Выполняет полный анализ репозитория: базовая информация + зависимости.
-    """
+async def analyze_repository_full(owner: str, repo: str, token: Optional[str]) -> Dict[str, Any]:
+    """Выполняет полный асинхронный анализ репозитория."""
     headers = _get_auth_headers(token)
+    async with httpx.AsyncClient(headers=headers, timeout=20.0, follow_redirects=True) as client:
+        repo_api_url = f"https://api.github.com/repos/{owner}/{repo}"
+        repo_response = await client.get(repo_api_url)
+        repo_response.raise_for_status()
+        repo_data = repo_response.json()
+        default_branch = repo_data.get("default_branch", "main")
 
-    # 1. Базовая информация
-    repo_api_url = f"https://api.github.com/repos/{owner}/{repo}"
-    repo_response = requests.get(repo_api_url, headers=headers)
-    repo_response.raise_for_status()
-    repo_data = repo_response.json()
-    default_branch = repo_data.get("default_branch", "main")
+        languages_api_url = f"{repo_api_url}/languages"
+        
+        lang_res, deps_info = await asyncio.gather(
+            client.get(languages_api_url),
+            get_repository_dependencies(client, owner, repo, default_branch),
+            return_exceptions=True
+        )
 
-    # 2. Информация о языках
-    languages_api_url = f"{repo_api_url}/languages"
-    languages_response = requests.get(languages_api_url, headers=headers)
-    languages_response.raise_for_status()
-    languages_data = languages_response.json()
-    total_bytes = sum(languages_data.values())
-    language_distribution = {
-        lang: round((bytes_count / total_bytes) * 100, 2)
-        for lang, bytes_count in languages_data.items()
-    } if total_bytes > 0 else {}
+        language_distribution = {}
+        if not isinstance(lang_res, Exception):
+            try:
+                lang_res.raise_for_status()
+                languages_data = lang_res.json()
+                total_bytes = sum(languages_data.values())
+                if total_bytes > 0:
+                    language_distribution = {
+                        lang: round((bytes_count / total_bytes) * 100, 2)
+                        for lang, bytes_count in languages_data.items()
+                    }
+            except (httpx.HTTPStatusError, KeyError): pass
 
-    # 3. Информация о зависимостях
-    dependencies_info = get_repository_dependencies(owner, repo, token, default_branch)
+        if isinstance(deps_info, Exception):
+            deps_info = {"analysis_note": f"Внутренняя ошибка: {deps_info}"}
 
-    return {
-        "repository_info": {
-            "full_name": repo_data.get("full_name"),
-            "url": repo_data.get("html_url"),
-            "description": repo_data.get("description"),
-            "stars": repo_data.get("stargazers_count"),
-            "primary_language": repo_data.get("language"),
-            "updated_at": repo_data.get("updated_at"),
-        },
-        "tech_stack_analysis": {
-            "language_distribution": language_distribution,
-            **dependencies_info # Добавляем информацию о зависимостях
+        return {
+            "repository_info": {
+                "full_name": repo_data.get("full_name"), "url": repo_data.get("html_url"),
+                "description": repo_data.get("description"), "stars": repo_data.get("stargazers_count"),
+                "primary_language": repo_data.get("language"), "updated_at": repo_data.get("updated_at"),
+            },
+            "tech_stack_analysis": {
+                "language_distribution": language_distribution,
+                **deps_info,
+            }
         }
-    }

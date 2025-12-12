@@ -1,0 +1,64 @@
+# Конфигурация MCP сервера
+id: "hr-analyst-mcp-server"
+name: "HR-Аналитик MCP Сервер"
+description: |
+  MCP-сервер для HR-агента, предоставляющий инструменты для анализа технических навыков и резюме.
+  Включает анализ GitHub-репозиториев, парсинг резюме, генерацию вопросов для интервью
+  и поиск кандидатов на GitHub.
+tools:
+  - name: "analyze_github_repository"
+    description: "Анализирует публичный GitHub-репозиторий для создания его технического профиля."
+    parameters:
+      repo_url: "string - Полный URL-адрес публичного GitHub-репозитория для анализа."
+      github_token: "string - Опциональный токен GitHub для аутентифицированных запросов и повышения лимитов API."
+  - name: "candidate_feedback_prompt"
+    description: "Генерирует вежливое и профессиональное письмо-отзыв кандидату после интервью."
+    parameters:
+      params: "object - Входные параметры для генерации отзыва (candidate_name, strong_points, weak_points, overall_score, decision, position, interviewer_name)."
+  - name: "generate_interview_questions"
+    description: "Собирает структурированный контекст о GitHub-репозитории для последующей генерации вопросов для интервью."
+    parameters:
+      repo_url: "string - URL GitHub-репозитория для анализа (например, https://github.com/owner/repo)."
+      github_token: "string - Опциональный GITHUB_TOKEN для доступа к приватным репозиториям или для получения полной информации о зависимостях в публичных репозиториях."
+  - name: "parse_resume"
+    description: "Извлекает весь текст из файла с резюме."
+    parameters:
+      file_url: "string - URL или локальный путь к файлу с резюме (PDF, DOCX, RTF, TXT)."
+  - name: "search_candidate_profiles"
+    description: "Ищет GitHub-профили разработчиков по вкладу в open-source."
+    parameters:
+      params: "object - Параметры поиска (language, keywords, location, min_stars, min_repos, min_followers, experience_years, limit)."
+rawEnvs:
+  PORT:
+    isRequired: false
+    description: "Порт MCP сервера"
+    defaultValue: "8000"
+  HOST:
+    isRequired: false
+    description: "Хост MCP сервера"
+    defaultValue: "0.0.0.0"
+  OTEL_ENDPOINT:
+    isRequired: false
+    description: "OpenTelemetry endpoint для экспорта трейсов (например, http://jaeger:4318/v1/traces)"
+  SERVICE_NAME:
+    isRequired: false
+    description: "Имя сервиса для OpenTelemetry"
+    defaultValue: "hr-analyst-mcp"
+  ENVIRONMENT:
+    isRequired: false
+    description: "Среда выполнения (например, development, production)"
+    defaultValue: "development"
+secretEnvs:
+  GITHUB_TOKEN:
+    isRequired: true
+    description: "Персональный токен доступа GitHub для аутентификации в GitHub API."
+image_uri: "PLACEHOLDER_IMAGE_URI"
+license_url: "PLACEHOLDER_LICENSE_URL"
+tags: ["HR", "AI", "GitHub", "Resume", "Interview"]
+category: "HR Tech"
+versions: ["1.0.0"]
+exposed_ports:
+  - port: 8000
+    protocol: "HTTP"
+status: "MCP_SERVER_PREDEFINED_STATUS_AVAILABLE"
+type: "MCP_SERVER_PREDEFINED_TYPE_INTERNAL"

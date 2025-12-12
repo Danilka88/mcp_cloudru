@@ -1,0 +1,34 @@
+{
+  "rawEnvs": {
+    "PORT": {
+      "isRequired": false,
+      "description": "Порт MCP сервера",
+      "defaultValue": "8000"
+    },
+    "HOST": {
+      "isRequired": false,
+      "description": "Хост MCP сервера",
+      "defaultValue": "0.0.0.0"
+    },
+    "OTEL_ENDPOINT": {
+      "isRequired": false,
+      "description": "OpenTelemetry endpoint для экспорта трейсов (например, http://jaeger:4318/v1/traces)"
+    },
+    "SERVICE_NAME": {
+      "isRequired": false,
+      "description": "Имя сервиса для OpenTelemetry",
+      "defaultValue": "hr-analyst-mcp"
+    },
+    "ENVIRONMENT": {
+      "isRequired": false,
+      "description": "Среда выполнения (например, development, production)",
+      "defaultValue": "development"
+    }
+  },
+  "secretEnvs": {
+    "GITHUB_TOKEN": {
+      "isRequired": true,
+      "description": "Персональный токен доступа GitHub для аутентификации в GitHub API."
+    }
+  }
+}

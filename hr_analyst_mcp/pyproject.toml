@@ -12,6 +12,8 @@ dependencies = [
     "fastmcp>=2.10.0,<3.0.0",
     # For loading .env files
     "python-dotenv",
+    "opentelemetry-sdk",
+    "opentelemetry-exporter-otlp-proto-http",
     # Tool: analyze_github_repository
     "httpx",
     "requests",
@@ -20,22 +22,25 @@ dependencies = [
     "python-docx",
     "PyMuPDF", # Более надежный парсер для PDF
     "striprtf",
+    "anyio",
+    "pytest",
+    "pytest-httpx",
+    "pytest-asyncio",
 ]
 
 [tool.pytest.ini_options]
 
 addopts = "-p pytest_asyncio"
+asyncio_mode = "auto"
 
 
 [project.optional-dependencies]
 dev = [
-    "ruff>=0.8.0",
-    "mypy>=1.13.0",
-    "pytest>=8.0.0",
-    "pytest-asyncio>=0.23.0",
-    "pytest-httpx>=0.23.0",
-    "pytest>=9.0.2",
-    "pytest-asyncio>=1.3.0",
+    "ruff",
+    "mypy",
+    "pytest",
+    "pytest-httpx",
+    "pytest-asyncio",
 ]
 
 [build-system]

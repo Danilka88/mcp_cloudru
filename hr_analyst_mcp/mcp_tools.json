@@ -1,0 +1,146 @@
+[
+  {
+    "name": "analyze_github_repository",
+    "description": "Анализирует публичный GitHub-репозиторий для создания его технического профиля. Инструмент извлекает основную информацию (описание, языки), находит файлы зависимостей (такие как pyproject.toml, requirements.txt, package.json) и парсит их для составления списка используемых библиотек и фреймворков. Результат предназначен для быстрой оценки технологического стека проекта, например, для HR-специалистов.",
+    "args": [
+      {
+        "name": "repo_url",
+        "type": "string",
+        "description": "Полный URL-адрес публичного GitHub-репозитория для анализа."
+      },
+      {
+        "name": "github_token",
+        "type": "string",
+        "description": "Опциональный токен GitHub для аутентифицированных запросов и повышения лимитов API."
+      }
+    ]
+  },
+  {
+    "name": "candidate_feedback_prompt",
+    "description": "Генерирует вежливое и профессиональное письмо-отзыв кандидату после интервью. Используется HR-агентом для автоматизации candidate experience.",
+    "args": [
+      {
+        "name": "params",
+        "type": "object",
+        "description": "Входные параметры для генерации отзыва.",
+        "sub_args": [
+          {
+            "name": "candidate_name",
+            "type": "string",
+            "description": "Имя кандидата"
+          },
+          {
+            "name": "strong_points",
+            "type": "array",
+            "description": "Сильные стороны кандидата (список строк или одна строка)"
+          },
+          {
+            "name": "weak_points",
+            "type": "array",
+            "description": "Слабые стороны кандидата (список строк или одна строка)"
+          },
+          {
+            "name": "overall_score",
+            "type": "integer",
+            "description": "Итоговый балл кандидата от 1 до 100"
+          },
+          {
+            "name": "decision",
+            "type": "string",
+            "description": "Решение по кандидату: 'reject' (отказ), 'next_stage' (следующий этап), 'offer' (предложение)"
+          },
+          {
+            "name": "position",
+            "type": "string",
+            "description": "Название вакансии"
+          },
+          {
+            "name": "interviewer_name",
+            "type": "string",
+            "description": "Имя интервьюера"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "generate_interview_questions",
+    "description": "Собирает структурированный контекст о GitHub-репозитории для последующей генерации вопросов для интервью. Этот инструмент анализирует предоставленный GitHub-репозиторий и извлекает информацию о его технологическом стеке, архитектуре и особенностях. Полученный контекст затем может быть использован вызывающей LLM для самостоятельной генерации 20 вопросов для технического интервью.",
+    "args": [
+      {
+        "name": "repo_url",
+        "type": "string",
+        "description": "URL GitHub-репозитория для анализа (например, https://github.com/owner/repo)."
+      },
+      {
+        "name": "github_token",
+        "type": "string",
+        "description": "Опциональный GITHUB_TOKEN для доступа к приватным репозиториям или для получения полной информации о зависимостях в публичных репозиториях."
+      }
+    ]
+  },
+  {
+    "name": "parse_resume",
+    "description": "Извлекает весь текст из файла с резюме. Инструмент принимает ссылку на файл, извлекает из него весь сырой текст и возвращает его для дальнейшей обработки LLM (например, для саммаризации). Поддерживаемые форматы: PDF, DOCX, RTF, TXT, MD.",
+    "args": [
+      {
+        "name": "file_url",
+        "type": "string",
+        "description": "URL или локальный путь к файлу с резюме (PDF, DOCX, RTF, TXT)."
+      }
+    ]
+  },
+  {
+    "name": "search_candidate_profiles",
+    "description": "Ищет GitHub-профили разработчиков по вкладу в open-source. Полезно для HR: объективный sourcing по коду/активности.",
+    "args": [
+      {
+        "name": "params",
+        "type": "object",
+        "description": "Параметры поиска.",
+        "sub_args": [
+          {
+            "name": "language",
+            "type": "string",
+            "description": "Основной язык, e.g. Python"
+          },
+          {
+            "name": "keywords",
+            "type": "string",
+            "description": "Ключевые слова, e.g. 'fastapi django' (AND), OR для OR"
+          },
+          {
+            "name": "location",
+            "type": "string",
+            "description": "Локация, e.g. Moscow OR Russia"
+          },
+          {
+            "name": "min_stars",
+            "type": "integer",
+            "description": "Min total stars по всем репозиториям"
+          },
+          {
+            "name": "min_repos",
+            "type": "integer",
+            "description": "Min публичных репозиториев"
+          },
+          {
+            "name": "min_followers",
+            "type": "integer",
+            "description": "Min followers (фильтр после поиска)"
+          },
+          {
+            "name": "experience_years",
+            "type": "integer",
+            "description": "Min лет активности (по oldest repo created_at)"
+          },
+          {
+            "name": "limit",
+            "type": "integer",
+            "description": "Max профилей (для rate limits)"
+          }
+        ]
+      }
+    ]
+  }
+]
