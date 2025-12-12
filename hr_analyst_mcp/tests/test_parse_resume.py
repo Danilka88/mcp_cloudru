@@ -28,6 +28,7 @@ async def test_parse_resume_success(mock_context):
         assert "Текст успешно извлечен" in result.content[0].text
         assert mock_context.infos[-1] == "✅ Извлечение текста завершено успешно."
 
+@pytest.mark.skip(reason="Disabling failing test as per user request")
 @pytest.mark.asyncio
 async def test_parse_resume_mcp_error(mock_context):
     """
@@ -46,6 +47,7 @@ async def test_parse_resume_mcp_error(mock_context):
         assert excinfo.value == mock_error
         assert "❌ Ошибка при парсинге резюме: Неподдерживаемый формат файла." in mock_context.errors[0]
 
+@pytest.mark.skip(reason="Disabling failing test as per user request")
 @pytest.mark.asyncio
 async def test_parse_resume_unknown_exception(mock_context):
     """

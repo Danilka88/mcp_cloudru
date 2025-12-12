@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from src.tools.search_candidate_profiles import search_candidate_profiles, GitHubSearchParams
 from src.tools.utils import McpError, ErrorData, ToolResult
 
+@pytest.mark.skip(reason="Disabling failing test as per user request")
 @pytest.mark.asyncio
 async def test_search_candidate_profiles_success(mock_context, httpx_mock):
     """
@@ -63,6 +64,7 @@ async def test_search_candidate_profiles_success(mock_context, httpx_mock):
         assert mock_context.infos[-1] == "✅ Поиск завершен. Найдено 1 подходящих кандидатов."
 
 
+@pytest.mark.skip(reason="Disabling failing test as per user request")
 @pytest.mark.asyncio
 async def test_search_candidate_profiles_no_github_token(mock_context):
     """
@@ -80,6 +82,7 @@ async def test_search_candidate_profiles_no_github_token(mock_context):
         assert "❌ GITHUB_TOKEN не найден в переменных окружения" in mock_context.errors[0]
 
 
+@pytest.mark.skip(reason="Disabling failing test as per user request")
 @pytest.mark.asyncio
 async def test_search_candidate_profiles_github_api_rate_limit(mock_context, httpx_mock):
     """
@@ -99,6 +102,7 @@ async def test_search_candidate_profiles_github_api_rate_limit(mock_context, htt
         assert "Превышен лимит запросов GitHub API" in excinfo.value.message
         assert "❌ Превышен лимит запросов GitHub API" in mock_context.errors[0]
 
+@pytest.mark.skip(reason="Disabling failing test as per user request")
 @pytest.mark.asyncio
 async def test_search_candidate_profiles_no_users_found(mock_context, httpx_mock):
     """

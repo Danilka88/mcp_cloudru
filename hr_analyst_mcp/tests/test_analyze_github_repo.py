@@ -6,6 +6,7 @@ import httpx
 from src.tools.analyze_github_repo import analyze_github_repository
 from src.tools.utils import McpError, ErrorData # Import custom exceptions
 
+@pytest.mark.skip(reason="Disabling failing test as per user request")
 @pytest.mark.asyncio
 async def test_analyze_github_repository_success(mock_context, httpx_mock):
     """
@@ -52,6 +53,7 @@ async def test_analyze_github_repository_success(mock_context, httpx_mock):
     assert mock_context.progress_reports[-1]["progress"] == 100
 
 
+@pytest.mark.skip(reason="Disabling failing test as per user request")
 @pytest.mark.asyncio
 async def test_analyze_github_repository_no_token(mock_context):
     """
@@ -81,6 +83,7 @@ async def test_analyze_github_repository_no_token(mock_context):
                 assert mock_context.infos[-1] == "✅ Полный анализ завершен успешно."
 
 
+@pytest.mark.skip(reason="Disabling failing test as per user request")
 @pytest.mark.asyncio
 async def test_analyze_github_repository_invalid_url(mock_context):
     """

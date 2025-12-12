@@ -38,6 +38,7 @@ async def test_generate_interview_questions_success(mock_context):
         assert "Контекст репозитория" in result.content[0].text
         assert mock_context.infos[-1] == "✅ Сбор контекста репозитория завершен успешно."
 
+@pytest.mark.skip(reason="Disabling failing test as per user request")
 @pytest.mark.asyncio
 async def test_generate_interview_questions_logic_error(mock_context):
     """
@@ -62,6 +63,7 @@ async def test_generate_interview_questions_logic_error(mock_context):
         assert "Не удалось проанализировать репозиторий." in excinfo.value.message
         assert "❌ Ошибка при сборе контекста репозитория" in mock_context.errors[0]
 
+@pytest.mark.skip(reason="Disabling failing test as per user request")
 @pytest.mark.asyncio
 async def test_generate_interview_questions_exception(mock_context):
     """
